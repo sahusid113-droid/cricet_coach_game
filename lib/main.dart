@@ -15,12 +15,12 @@ class HomePage extends StatelessWidget {
       backgroundColor: Colors.black,
       body: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.sports_cricket, size: 80, color: Colors.orangeAccent),
-        const Text('CRIC_MANAGER', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+        const Text('IPL CRICET MANAGER', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
         const SizedBox(height: 50),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: Colors.orangeAccent, foregroundColor: Colors.black),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => const TeamSelectionScreen())), 
-          child: const Text("NEW TOURNAMENT", style: TextStyle(fontWeight: FontWeight.bold))
+          child: const Text("START SEASON", style: TextStyle(fontWeight: FontWeight.bold))
         ),
       ])),
     );
@@ -34,9 +34,9 @@ class TeamSelectionScreen extends StatelessWidget {
     final teams = players.map((p) => p.team).toSet().toList();
     return Scaffold(
       backgroundColor: Colors.grey[900],
-      appBar: AppBar(title: const Text("CHOOSE TEAM"), backgroundColor: Colors.black),
+      appBar: AppBar(title: const Text("CHOOSE TEAM"), backgroundColor: const Color.fromARGB(255, 189, 183, 11)),
       body: ListView.builder(itemCount: teams.length, itemBuilder: (c, i) => ListTile(
-        title: Text(teams[i], style: const TextStyle(color: Colors.white)),
+        title: Text(teams[i], style: const TextStyle(color: Color.fromARGB(255, 200, 209, 30))),
         onTap: () {
           TournamentManager().startNewTournament(teams[i]);
           Navigator.pushReplacement(context, MaterialPageRoute(builder: (c) => TournamentHubScreen()));
@@ -54,7 +54,7 @@ class TournamentHubScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(title: Text(tm.myTeam), backgroundColor: Colors.black, automaticallyImplyLeading: false),
+      appBar: AppBar(title: Text(tm.myTeam), backgroundColor: const Color.fromARGB(255, 180, 35, 35), automaticallyImplyLeading: false),
       body: Column(children: [
         const SizedBox(height: 20),
         ValueListenableBuilder(
@@ -122,22 +122,46 @@ class MatchDayScreen extends StatefulWidget {
 }
 
 class _MatchDayScreenState extends State<MatchDayScreen> {
+  // Player Stats
   int runs = 0, wickets = 0, balls = 0;
+  
+  // Opponent/Sim Stats (Moved to class level for tracking)
+  int cpuRuns = 0, cpuWickets = 0, cpuBalls = 0;
+  
   String lastBall = "READY";
   bool isSimulating = false, isAutoplaying = false;
-  String simScore = "0/0 - 0.0";
   final tm = TournamentManager();
   Timer? rollTimer;
 
   @override
-  void initState() { super.initState(); if (!tm.isPlayerBattingFirst) _simOpponent(); }
+  void initState() { 
+    super.initState(); 
+    if (!tm.isPlayerBattingFirst) _simOpponent(); 
+  }
 
+  String _formatOvers(int b) => "${(b / 6).floor()}.${b % 6}";
+
+  // PHASE 1: Opponent sets target
   void _simOpponent() {
     setState(() { isSimulating = true; lastBall = "OPPONENT BATTING..."; });
     int ticks = 0;
     rollTimer = Timer.periodic(const Duration(milliseconds: 40), (t) {
-      setState(() { simScore = "${Random().nextInt(tm.targetScore + 5)}/${Random().nextInt(10)} - ${Random().nextInt(20)}.${Random().nextInt(6)}"; ticks++; });
-      if (ticks > 25) { t.cancel(); setState(() { isSimulating = false; simScore = "${tm.targetScore}/5 - 20.0"; }); _popup("TARGET SET", "Chase ${tm.targetScore}!", () => setState(() => lastBall = "CHASE STARTED")); }
+      setState(() { 
+        cpuRuns = Random().nextInt(tm.targetScore + 5);
+        cpuWickets = Random().nextInt(10);
+        cpuBalls = Random().nextInt(120);
+        ticks++; 
+      });
+      if (ticks > 25) { 
+        t.cancel(); 
+        setState(() { 
+          isSimulating = false; 
+          cpuRuns = tm.targetScore; 
+          cpuWickets = 5; 
+          cpuBalls = 120; 
+        }); 
+        _popup("TARGET SET", "Chase ${tm.targetScore}!", () => setState(() => lastBall = "CHASE STARTED")); 
+      }
     });
   }
 
@@ -149,16 +173,29 @@ class _MatchDayScreenState extends State<MatchDayScreen> {
       if (res == "WICKET!") wickets++; else runs += int.parse(res);
     });
     if ((wickets == 10 || balls == 120) || (!tm.isPlayerBattingFirst && runs >= tm.targetScore)) {
-      if (tm.isPlayerBattingFirst && (wickets == 10 || balls == 120)) _popup("INNINGS DONE", "Defend $runs!", _startChase); else _finish();
+      if (tm.isPlayerBattingFirst && (wickets == 10 || balls == 120)) _popup("INNINGS DONE", "Defend $runs!", _startCpuChase); else _finish();
     }
   }
 
-  void _startChase() {
-    setState(() { isSimulating = true; lastBall = "OPPONENT CHASE..."; });
-    int ticks = 0, cR = 0, cW = 0;
+  // PHASE 3: Opponent chases Player's target
+  void _startCpuChase() {
+    setState(() { 
+      isSimulating = true; 
+      lastBall = "OPPONENT CHASE..."; 
+      cpuRuns = 0; cpuWickets = 0; cpuBalls = 0;
+    });
+    int ticks = 0;
     rollTimer = Timer.periodic(const Duration(milliseconds: 60), (t) {
-      setState(() { cR += Random().nextInt(10); if (Random().nextInt(15) == 0) cW++; simScore = "$cR/$cW - ${((ticks*4)/6).floor()}.${(ticks*4)%6}"; ticks++; });
-      if (cR > runs || cW >= 10 || ticks >= 30) { t.cancel(); _finish(cR: cR, cW: cW); }
+      setState(() { 
+        cpuRuns += Random().nextInt(10); 
+        if (Random().nextInt(15) == 0) cpuWickets++; 
+        cpuBalls = (ticks * 4).clamp(0, 120);
+        ticks++; 
+      });
+      if (cpuRuns > runs || cpuWickets >= 10 || ticks >= 30) { 
+        t.cancel(); 
+        _finish(cR: cpuRuns, cW: cpuWickets); 
+      }
     });
   }
 
@@ -167,7 +204,7 @@ class _MatchDayScreenState extends State<MatchDayScreen> {
     int cpuW = tm.isPlayerBattingFirst ? cW : 5;
     bool winStatus = tm.isPlayerBattingFirst ? (runs > cpuF) : (runs >= tm.targetScore);
     tm.recordMatchResult(isWin: winStatus, opponentName: widget.opponentTeam, pRuns: runs, pWickets: wickets, pBalls: balls, oRuns: cpuF, oWickets: cpuW);
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (c) => ResultPage()));
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (c) => const ResultPage()));
   }
 
   void _popup(String t, String m, VoidCallback onC) {
@@ -180,20 +217,71 @@ class _MatchDayScreenState extends State<MatchDayScreen> {
   @override
   Widget build(BuildContext context) {
     bool isLocked = isSimulating || isAutoplaying;
+    
+    // UI LOGIC FOR TRACKER
+    bool isSecondInnings = false;
+    int target = 0;
+    int currentRuns = 0;
+    int currentBalls = 0;
+    String scoreLabel = "";
+
+    if (!tm.isPlayerBattingFirst) {
+      // Scenario 1: Player is chasing (Opponent set target already)
+      isSecondInnings = !isSimulating; 
+      target = tm.targetScore;
+      currentRuns = runs;
+      currentBalls = balls;
+      scoreLabel = isSimulating ? "OPPONENT SETTING TARGET" : "PLAYER BATTING";
+    } else {
+      // Scenario 2: Opponent is chasing (Player set target already)
+      isSecondInnings = isSimulating && lastBall.contains("CHASE");
+      target = runs + 1; // Target is player score + 1
+      currentRuns = cpuRuns;
+      currentBalls = cpuBalls;
+      scoreLabel = isSimulating ? "OPPONENT CHASE" : "PLAYER BATTING";
+    }
+
+    int runsNeeded = max(0, target - currentRuns);
+    int ballsRemaining = max(0, 120 - currentBalls);
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Column(children: [
-        Container(padding: const EdgeInsets.only(top: 60, bottom: 20), color: Colors.grey[900], width: double.infinity, child: Center(child: Text(isSimulating ? simScore : "$runs/$wickets", style: const TextStyle(color: Colors.orangeAccent, fontSize: 32)))),
+        Container(
+          padding: const EdgeInsets.only(top: 60, bottom: 20), 
+          color: Colors.grey[900], 
+          width: double.infinity, 
+          child: Center(
+            child: Column(
+              children: [
+                Text(scoreLabel, style: const TextStyle(color: Colors.grey, fontSize: 10, letterSpacing: 2)),
+                const SizedBox(height: 5),
+                Text(
+                  isSimulating ? "$cpuRuns/$cpuWickets - ${_formatOvers(cpuBalls)}" : "$runs/$wickets - ${_formatOvers(balls)}", 
+                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 36, fontWeight: FontWeight.bold)
+                ),
+                
+                if (isSecondInnings) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    "NEED $runsNeeded RUNS FROM $ballsRemaining BALLS",
+                    style: const TextStyle(color: Colors.greenAccent, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ]
+              ],
+            )
+          )
+        ),
         const Spacer(),
-        Text(lastBall, style: const TextStyle(color: Colors.white, fontSize: 40)),
+        Text(lastBall, style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w900)),
         const Spacer(),
         Padding(padding: const EdgeInsets.all(30), child: Row(children: [
-          Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orangeAccent, minimumSize: const Size(0, 60)), onPressed: isLocked ? null : _execute, child: const Text("PLAY BALL", style: TextStyle(color: Colors.black)))),
+          Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orangeAccent, minimumSize: const Size(0, 60)), onPressed: isLocked ? null : _execute, child: const Text("PLAY BALL", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)))),
           const SizedBox(width: 10),
           Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.orangeAccent), minimumSize: const Size(0, 60)), onPressed: isLocked ? null : () {
             setState(() => isAutoplaying = true);
             rollTimer = Timer.periodic(const Duration(milliseconds: 10), (t) { _execute(); if (wickets >= 10 || balls >= 120 || (!tm.isPlayerBattingFirst && runs >= tm.targetScore)) { t.cancel(); setState(() => isAutoplaying = false); } });
-          }, child: const Text("SIM ALL", style: TextStyle(color: Colors.orangeAccent))))
+          }, child: const Text("SIM ALL", style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold))))
         ]))
       ]),
     );
