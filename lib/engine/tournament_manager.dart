@@ -25,6 +25,8 @@ class TournamentManager {
   int opponentRuns = 0;
   int opponentWickets = 0;
   bool lastMatchWin = false;
+  int opponentScore = 0; // The actual runs the opponent made
+   // opponentScore + 1
 
   void startNewTournament(String selectedTeam) {
     myTeam = selectedTeam;
@@ -35,10 +37,16 @@ class TournamentManager {
   }
 
   void performToss(bool playerBatsFirst) {
-    isPlayerBattingFirst = playerBatsFirst;
-    // CPU sets a target if player is chasing
-    targetScore = !isPlayerBattingFirst ? 140 + Random().nextInt(80) : 0;
+  isPlayerBattingFirst = playerBatsFirst;
+  if (!isPlayerBattingFirst) {
+    // CPU bats first: set a score, then a target
+    opponentScore = 140 + Random().nextInt(80);
+    targetScore = opponentScore + 1;
+  } else {
+    opponentScore = 0;
+    targetScore = 0;
   }
+}
 
   void recordMatchResult({
     required bool isWin,
